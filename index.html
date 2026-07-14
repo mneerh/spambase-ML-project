@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spam Email Classification — Decision Tree | CS1461</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#E9E6DD;
+    --card:#F3F1EB;
+    --ink:#1C201C;
+    --ink-soft:#5D6359;
+    --rule:#C6C3B6;
+    --kraft:#A9793C;
+    --stamp:#B23A2E;
+    --ok:#2F6B4F;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+    --sans:"Archivo",-apple-system,Segoe UI,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);
+    line-height:1.55;
+    background-image:radial-gradient(rgba(0,0,0,.035) 1px,transparent 1px);
+    background-size:3px 3px;
+  }
+  .wrap{max-width:960px;margin:0 auto;padding:0 24px}
+  a{color:var(--kraft)}
+
+  /* ---------- masthead ---------- */
+  header{padding:64px 0 40px;border-bottom:2px solid var(--ink)}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-soft)}
+  h1{font-size:clamp(34px,6vw,60px);line-height:1.02;font-weight:800;letter-spacing:-.02em;margin:14px 0 18px;max-width:14ch}
+  .lede{max-width:58ch;color:var(--ink-soft);font-size:17px;margin:0}
+  .meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px;font-family:var(--mono);font-size:12px}
+  .tag{border:1px solid var(--rule);background:var(--card);padding:6px 10px}
+
+  /* ---------- sections ---------- */
+  section{padding:56px 0;border-bottom:1px solid var(--rule)}
+  h2{font-size:13px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.16em;font-weight:700;margin:0 0 6px;color:var(--kraft)}
+  h3{font-size:26px;font-weight:800;letter-spacing:-.01em;margin:0 0 18px}
+  p.note{color:var(--ink-soft);max-width:64ch}
+
+  /* ---------- demo (signature) ---------- */
+  .demo{display:grid;grid-template-columns:1.1fr .9fr;gap:28px;align-items:start}
+  textarea{
+    width:100%;min-height:230px;resize:vertical;padding:16px;
+    background:var(--card);border:1px solid var(--rule);border-radius:0;
+    font-family:var(--mono);font-size:13px;color:var(--ink);line-height:1.6;
+  }
+  textarea:focus{outline:2px solid var(--kraft);outline-offset:1px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  button{
+    font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;
+    padding:11px 16px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);cursor:pointer;
+  }
+  button.ghost{background:transparent;color:var(--ink)}
+  button:hover{opacity:.85}
+  button:focus-visible{outline:2px solid var(--kraft);outline-offset:2px}
+
+  .verdict{border:1px solid var(--rule);background:var(--card);padding:22px;min-height:230px}
+  .stamp{
+    display:inline-block;border:3px solid currentColor;padding:6px 16px;
+    font-weight:800;font-size:28px;letter-spacing:.1em;text-transform:uppercase;
+    transform:rotate(-6deg);opacity:0;transition:opacity .35s ease, transform .35s ease;
+  }
+  .stamp.show{opacity:.92;transform:rotate(-6deg) scale(1)}
+  .stamp.spam{color:var(--stamp)}
+  .stamp.ham{color:var(--ok)}
+  .empty{font-family:var(--mono);font-size:12px;color:var(--ink-soft)}
+  .path{margin-top:18px;font-family:var(--mono);font-size:12px}
+  .path li{list-style:none;padding:7px 0 7px 14px;border-left:2px solid var(--rule);margin:0}
+  .path li b{color:var(--ink)}
+  .path li span{color:var(--ink-soft)}
+  .path li.leaf{border-left-color:var(--kraft);color:var(--kraft);font-weight:700}
+  .warn{border:1px dashed var(--stamp);color:var(--stamp);padding:12px;font-family:var(--mono);font-size:12px}
+
+  /* ---------- data blocks ---------- */
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--rule);border:1px solid var(--rule)}
+  .cardbox{background:var(--card);padding:20px}
+  .cardbox .k{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--ink-soft)}
+  .cardbox .v{font-size:30px;font-weight:800;letter-spacing:-.02em;margin-top:6px}
+
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px;margin-top:8px}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--rule)}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-soft);font-weight:700}
+  tr.best td{background:rgba(169,121,60,.12);font-weight:700}
+  td.num{text-align:right}
+
+  .bar{height:7px;background:var(--rule);position:relative}
+  .bar>i{position:absolute;inset:0 auto 0 0;background:var(--kraft);display:block}
+
+  .cm{display:grid;grid-template-columns:auto 1fr 1fr;gap:1px;background:var(--rule);border:1px solid var(--rule);max-width:520px;font-family:var(--mono);font-size:12px}
+  .cm div{background:var(--card);padding:14px}
+  .cm .hd{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-soft)}
+  .cm .big{font-size:24px;font-weight:700}
+  .cm .hit{color:var(--ok)}
+  .cm .miss{color:var(--stamp)}
+
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:10px}
+  .step{border-top:2px solid var(--ink);padding-top:12px}
+  .step .n{font-family:var(--mono);font-size:11px;color:var(--kraft)}
+  .step h4{margin:6px 0 6px;font-size:15px}
+  .step p{margin:0;font-size:13.5px;color:var(--ink-soft)}
+
+  footer{padding:40px 0 70px;font-family:var(--mono);font-size:12px;color:var(--ink-soft)}
+
+  @media (max-width:820px){
+    .demo{grid-template-columns:1fr}
+    .cards,.steps{grid-template-columns:repeat(2,1fr)}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="eyebrow">Machine Learning · CS1461 · Al-Imam Mohammad Ibn Saud Islamic University</div>
+    <h1>A decision tree that reads your inbox.</h1>
+    <p class="lede">We trained a single, fully interpretable decision tree on the UCI Spambase dataset — 4,601 emails, 57 numeric features — and tuned it through depth search, pruning and class balancing. It ends up catching 92% of spam on emails it has never seen, and every decision it makes can be read as a rule. Paste an email below and watch the tree walk.</p>
+    <div class="meta">
+      <span class="tag">Dataset: UCI Spambase</span>
+      <span class="tag">Model: DecisionTreeClassifier (gini)</span>
+      <span class="tag">Test accuracy: 91.97%</span>
+      <span class="tag">Team: Muneera · Norah · Joury · Ghala</span>
+    </div>
+  </div>
+</header>
+
+<!-- ============ SIGNATURE: LIVE DEMO ============ -->
+<section>
+  <div class="wrap">
+    <h2>Try it</h2>
+    <h3>Run the trained tree on a real email</h3>
+    <p class="note">The email is converted into the same 57 Spambase features — word frequencies, character frequencies, capital-letter runs — and pushed through the exact tree exported from our notebook. The rules below are the actual path taken.</p>
+
+    <div class="demo" style="margin-top:24px">
+      <div>
+        <textarea id="email" spellcheck="false"></textarea>
+        <div class="row">
+          <button id="run">Classify email</button>
+          <button class="ghost" id="ex-spam">Load spam example</button>
+          <button class="ghost" id="ex-ham">Load normal example</button>
+        </div>
+      </div>
+      <div class="verdict" id="verdict">
+        <div class="empty" id="status">Waiting for an email…</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PIPELINE ============ -->
+<section>
+  <div class="wrap">
+    <h2>How we got there</h2>
+    <h3>Four decisions, each settled on the validation set</h3>
+    <div class="steps">
+      <div class="step">
+        <div class="n">Stage 01 — Data setup</div>
+        <h4>80 / 10 / 10 split</h4>
+        <p>Stratified. 60/70/80% train sizes were compared; 80% gave the best validation accuracy (0.9152). Train 3,680 · Val 460 · Test 461.</p>
+      </div>
+      <div class="step">
+        <div class="n">Stage 02 — Normalization</div>
+        <h4>No effect, as expected</h4>
+        <p>StandardScaler fitted on train only. Every validation metric was identical — trees split on thresholds, not distances.</p>
+      </div>
+      <div class="step">
+        <div class="n">Stage 03 — Overfitting</div>
+        <h4>Cost-complexity pruning</h4>
+        <p>Beat max_depth and min_samples_leaf. Cut the tree from 237 leaves to 77 and the train–val gap from 0.0845 to 0.0511.</p>
+      </div>
+      <div class="step">
+        <div class="n">Stage 04 — Class bias</div>
+        <h4>Kept the original data</h4>
+        <p>Oversampling and class weighting raised spam recall but lowered macro F1. The unbalanced pruned tree stayed ahead.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DEPTH ============ -->
+<section>
+  <div class="wrap">
+    <h2>Experiment 01</h2>
+    <h3>Choosing the depth</h3>
+    <p class="note">Training accuracy keeps climbing with depth; validation accuracy flattens after 7. Depth 7 was fixed for the hyper-parameter experiments because it holds the gap at 0.033 with only 45 leaves.</p>
+    <div id="depthchart" style="margin-top:20px"></div>
+  </div>
+</section>
+
+<!-- ============ OVERFITTING TABLE ============ -->
+<section>
+  <div class="wrap">
+    <h2>Experiment 02</h2>
+    <h3>Four ways to control overfitting</h3>
+    <table>
+      <thead><tr><th>Model</th><th class="num">Train acc</th><th class="num">Val acc</th><th class="num">Val macro F1</th><th class="num">Gap</th><th class="num">Leaves</th></tr></thead>
+      <tbody>
+        <tr><td>Fully grown tree</td><td class="num">0.9997</td><td class="num">0.9152</td><td class="num">0.9100</td><td class="num">0.0845</td><td class="num">237</td></tr>
+        <tr><td>max_depth = 7</td><td class="num">0.9397</td><td class="num">0.9065</td><td class="num">0.9005</td><td class="num">0.0332</td><td class="num">45</td></tr>
+        <tr><td>min_samples_leaf = 5</td><td class="num">0.9351</td><td class="num">0.9065</td><td class="num">0.9007</td><td class="num">0.0285</td><td class="num">41</td></tr>
+        <tr class="best"><td>Cost-complexity pruned (α = 0.0005)</td><td class="num">0.9685</td><td class="num">0.9174</td><td class="num">0.9122</td><td class="num">0.0511</td><td class="num">77</td></tr>
+      </tbody>
+    </table>
+    <p class="note" style="margin-top:14px">Pruning wins on every validation metric while removing two-thirds of the leaves. It becomes the final model.</p>
+  </div>
+</section>
+
+<!-- ============ BALANCING ============ -->
+<section>
+  <div class="wrap">
+    <h2>Experiment 03</h2>
+    <h3>The recall–precision trade we chose not to make</h3>
+    <p class="note">Spam is 39% of the dataset. We tested random oversampling and class weighting against the original distribution, all using the pruned tree.</p>
+    <table>
+      <thead><tr><th>Strategy</th><th class="num">Accuracy</th><th class="num">Balanced acc</th><th class="num">Spam recall</th><th class="num">Spam F1</th><th class="num">Macro F1</th></tr></thead>
+      <tbody>
+        <tr class="best"><td>Original</td><td class="num">0.9174</td><td class="num">0.9067</td><td class="num">0.8564</td><td class="num">0.8908</td><td class="num">0.9122</td></tr>
+        <tr><td>Random oversampling</td><td class="num">0.9022</td><td class="num">0.8990</td><td class="num">0.8840</td><td class="num">0.8767</td><td class="num">0.8978</td></tr>
+        <tr><td>class_weight = balanced</td><td class="num">0.9065</td><td class="num">0.9045</td><td class="num">0.8950</td><td class="num">0.8828</td><td class="num">0.9025</td></tr>
+      </tbody>
+    </table>
+    <p class="note" style="margin-top:14px">Balancing buys ~4 points of spam recall and pays for it in accuracy and macro F1. For a spam filter, a false positive is a lost real email — so we kept the original model, and note class weighting as the right choice if recall is the priority.</p>
+  </div>
+</section>
+
+<!-- ============ FINAL ============ -->
+<section>
+  <div class="wrap">
+    <h2>Final evaluation</h2>
+    <h3>On the 461 test emails, held out until the very end</h3>
+    <div class="cards" style="margin-top:18px">
+      <div class="cardbox"><div class="k">Accuracy</div><div class="v">91.97%</div></div>
+      <div class="cardbox"><div class="k">Macro F1</div><div class="v">0.917</div></div>
+      <div class="cardbox"><div class="k">Spam recall</div><div class="v">91.76%</div></div>
+      <div class="cardbox"><div class="k">Balanced acc</div><div class="v">91.94%</div></div>
+    </div>
+
+    <h3 style="margin-top:36px;font-size:18px">Confusion matrix</h3>
+    <div class="cm">
+      <div></div>
+      <div class="hd">Predicted: not spam</div>
+      <div class="hd">Predicted: spam</div>
+      <div class="hd">Actual: not spam</div>
+      <div class="big hit">257</div>
+      <div class="big miss">22</div>
+      <div class="hd">Actual: spam</div>
+      <div class="big miss">15</div>
+      <div class="big hit">167</div>
+    </div>
+    <p class="note" style="margin-top:14px">22 legitimate emails were flagged as spam and 15 spam emails slipped through. Test performance is slightly <em>above</em> validation performance, which tells us the pruned tree generalised rather than memorised.</p>
+  </div>
+</section>
+
+<!-- ============ REPRO ============ -->
+<section>
+  <div class="wrap">
+    <h2>Reproduce</h2>
+    <h3>Everything on this page comes from one notebook</h3>
+    <p class="note">Open <code>ML_project_374.ipynb</code>, place <code>spambase.data</code> and <code>spambase.names</code> next to it, and run all cells. The final cell exports <code>tree.js</code>, which is what this page loads to make live predictions. No server, no API, no model file — the tree itself is small enough to ship.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    Muneera AlSaeed · Norah AlDakheel · Joury AlAnazi · Ghala AlOtaibi — supervised by Dr. Abeer Alsheddi.
+    Dataset: Hopkins et al., UCI Machine Learning Repository (Spambase).
+  </div>
+</footer>
+
+<!-- the tree exported from the notebook; defines window.TREE_DATA -->
+<script src="tree.js" onerror="window.__treeMissing=true"></script>
+<script>
+/* ---------------- Spambase feature extraction (mirrors spambase.names) ---------------- */
+const WORDS = ["make","address","all","3d","our","over","remove","internet","order","mail","receive","will",
+"people","report","addresses","free","business","email","you","credit","your","font","000","money","hp","hpl",
+"george","650","lab","labs","telnet","857","data","415","85","technology","1999","parts","pm","direct","cs",
+"meeting","original","project","re","edu","table","conference"];
+const CHARS = {"char_freq_;":";","char_freq_(":"(","char_freq_[":"[","char_freq_!":"!","char_freq_$":"$","char_freq_#":"#"};
+
+function featurize(text){
+  const f = {};
+  const tokens = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const total = tokens.length || 1;
+  const counts = {};
+  for (const t of tokens) counts[t] = (counts[t]||0)+1;
+  for (const w of WORDS) f["word_freq_"+w] = 100*(counts[w]||0)/total;
+
+  const chars = text.length || 1;
+  for (const [name,ch] of Object.entries(CHARS)){
+    let n=0; for (const c of text) if (c===ch) n++;
+    f[name] = 100*n/chars;
+  }
+  const runs = (text.match(/[A-Z]+/g) || []).map(r=>r.length);
+  const sum = runs.reduce((a,b)=>a+b,0);
+  f["capital_run_length_average"] = runs.length ? sum/runs.length : 0;
+  f["capital_run_length_longest"] = runs.length ? Math.max(...runs) : 0;
+  f["capital_run_length_total"]   = sum;
+  return f;
+}
+
+/* ---------------- tree traversal ---------------- */
+function classify(tree, f){
+  const {children_left:L, children_right:R, feature:F, threshold:T, value:V, feature_names:N} = tree;
+  let node = 0; const path = [];
+  while (L[node] !== -1){
+    const name = N[F[node]];
+    const x = f[name] ?? 0;
+    const goLeft = x <= T[node];
+    path.push({name, value:x, threshold:T[node], goLeft});
+    node = goLeft ? L[node] : R[node];
+  }
+  const [ham, spam] = V[node];
+  const label = spam > ham ? 1 : 0;
+  const conf = Math.max(ham,spam)/((ham+spam)||1);
+  path.push({leaf:true, label, conf, samples: ham+spam});
+  return {label, conf, path};
+}
+
+/* ---------------- UI ---------------- */
+const $ = s => document.querySelector(s);
+const emailBox = $("#email"), verdict = $("#verdict");
+
+const SPAM_EX = `CONGRATULATIONS!!! You have been selected to receive a FREE credit report.
+
+Our business partners want to give YOUR money back. Click the link below to remove any doubt and order your free report today -- no credit check, no cost!
+
+Act now! This offer is 100% FREE and expires in 24 HOURS!!!
+Reply to this mail with your address and we will send $$$ direct to you.`;
+
+const HAM_EX = `Hi Mona,
+
+Here are the notes from the lab meeting. The project report is due on Sunday, and the original data file for the conference table is on the lab machine under /data/1999.
+
+I re-ran the technology comparison and the numbers look fine. Let me know if you want to meet at 3 pm to go over the edu portal registration.
+
+Best,
+George`;
+
+function render(res, err){
+  if (err){ verdict.innerHTML = '<div class="warn">'+err+'</div>'; return; }
+  const {label, conf, path} = res;
+  const stampCls = label ? "spam":"ham";
+  const stampTxt = label ? "SPAM":"NOT SPAM";
+  const rules = path.filter(p=>!p.leaf).map(p=>{
+    const op = p.goLeft ? "≤" : ">";
+    return `<li><b>${p.name}</b> = ${p.value.toFixed(3)} <span>${op} ${p.threshold.toFixed(3)}</span></li>`;
+  }).join("");
+  const leaf = path[path.length-1];
+  verdict.innerHTML = `
+    <div class="stamp ${stampCls}">${stampTxt}</div>
+    <div class="empty" style="margin-top:14px">Leaf confidence ${(conf*100).toFixed(1)}% · ${leaf.samples} training emails landed in this leaf · ${path.length-1} rules checked</div>
+    <ul class="path">${rules}<li class="leaf">→ predict ${stampTxt.toLowerCase()}</li></ul>`;
+  requestAnimationFrame(()=> verdict.querySelector(".stamp").classList.add("show"));
+}
+
+$("#run").addEventListener("click", ()=>{
+  const text = emailBox.value.trim();
+  if (!text){ verdict.innerHTML = '<div class="empty">Paste an email first — or load one of the examples.</div>'; return; }
+  if (!window.TREE_DATA){
+    render(null, "tree.js not found. Run the export cell at the end of the notebook to generate it, then put it next to index.html.");
+    return;
+  }
+  render(classify(window.TREE_DATA, featurize(text)));
+});
+$("#ex-spam").addEventListener("click", ()=>{ emailBox.value = SPAM_EX; $("#run").click(); });
+$("#ex-ham").addEventListener("click", ()=>{ emailBox.value = HAM_EX; $("#run").click(); });
+
+if (window.__treeMissing || !window.TREE_DATA){
+  $("#status").textContent = "tree.js not loaded — run the export cell in the notebook to enable live predictions.";
+}
+
+/* ---------------- depth chart (values straight from the notebook) ---------------- */
+const D = [
+  {d:2, tr:0.8688, va:0.8348, f1:0.8184},
+  {d:3, tr:0.8965, va:0.8848, f1:0.8768},
+  {d:4, tr:0.9101, va:0.8717, f1:0.8604},
+  {d:5, tr:0.9234, va:0.8913, f1:0.8839},
+  {d:6, tr:0.9299, va:0.8957, f1:0.8872},
+  {d:7, tr:0.9397, va:0.9065, f1:0.9005},
+  {d:8, tr:0.9524, va:0.8957, f1:0.8883},
+  {d:10,tr:0.9674, va:0.9022, f1:0.8959},
+  {d:12,tr:0.9758, va:0.9152, f1:0.9098},
+  {d:15,tr:0.9807, va:0.9152, f1:0.9098},
+];
+(function chart(){
+  const W=880,H=300,P={t:20,r:20,b:38,l:44};
+  const xs = d => P.l + (d-2)/(15-2)*(W-P.l-P.r);
+  const ys = v => P.t + (0.99-v)/(0.99-0.80)*(H-P.t-P.b);
+  const line = (key,color,dash) =>
+    `<polyline fill="none" stroke="${color}" stroke-width="2" ${dash?'stroke-dasharray="5 4"':''}
+      points="${D.map(p=>`${xs(p.d).toFixed(1)},${ys(p[key]).toFixed(1)}`).join(" ")}"/>` +
+    D.map(p=>`<circle cx="${xs(p.d).toFixed(1)}" cy="${ys(p[key]).toFixed(1)}" r="3" fill="${color}"/>`).join("");
+  const grid = [0.82,0.86,0.90,0.94,0.98].map(v=>
+    `<line x1="${P.l}" x2="${W-P.r}" y1="${ys(v)}" y2="${ys(v)}" stroke="#C6C3B6"/>
+     <text x="${P.l-8}" y="${ys(v)+4}" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="10" fill="#5D6359">${v.toFixed(2)}</text>`).join("");
+  const ticks = D.map(p=>`<text x="${xs(p.d)}" y="${H-16}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#5D6359">${p.d}</text>`).join("");
+  document.getElementById("depthchart").innerHTML = `
+   <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;background:#F3F1EB;border:1px solid #C6C3B6">
+     ${grid}${ticks}
+     <line x1="${xs(7)}" x2="${xs(7)}" y1="${P.t}" y2="${H-P.b}" stroke="#A9793C" stroke-dasharray="4 4"/>
+     <text x="${xs(7)+6}" y="${P.t+12}" font-family="JetBrains Mono,monospace" font-size="10" fill="#A9793C">selected depth = 7</text>
+     ${line("tr","#5D6359",true)}
+     ${line("va","#1C201C",false)}
+     ${line("f1","#B23A2E",false)}
+     <text x="${W-P.r}" y="${H-2}" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="10" fill="#5D6359">max_depth →</text>
+   </svg>
+   <div style="font-family:JetBrains Mono,monospace;font-size:11px;color:#5D6359;margin-top:8px">
+     <span style="color:#5D6359">--- train accuracy</span> &nbsp;·&nbsp;
+     <span style="color:#1C201C">— validation accuracy</span> &nbsp;·&nbsp;
+     <span style="color:#B23A2E">— validation macro F1</span>
+   </div>`;
+})();
+</script>
+</body>
+</html>
